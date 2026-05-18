@@ -1,0 +1,5 @@
+{
+  "_comment": "Service name registry. Add entries via PR. Format: { address: { name, website?, description? } }",
+  "_instructions": "To register your service, fork this repo, add your entry, and submit a PR.",
+  "entries": {}
+}
