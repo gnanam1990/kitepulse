@@ -6,6 +6,13 @@
 
 ---
 
+## Deployment
+
+- **Production:** https://kitepulse.vercel.app
+- **Host:** Vercel (`kitepulse`)
+- **Status:** production build verified; live metrics require a public KiteIndex GraphQL endpoint via `NEXT_PUBLIC_KITEINDEX_URL`
+- **Last verified:** 2026-05-23
+
 ## What this is
 
 KitePulse is a real-time public dashboard showing every transaction, transfer, bridge, and staking event on Kite Mainnet — with leaderboards, agent rankings, and a live activity feed.
