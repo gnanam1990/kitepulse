@@ -19,6 +19,9 @@ export const metadata: Metadata = {
   title: "KitePulse — Kite Mainnet Pulse",
   description:
     "Real-time public dashboard showing every transaction, transfer, bridge, and staking event on Kite Mainnet — with leaderboards, agent rankings, and a live activity feed.",
+  icons: {
+    icon: "/brand/kite-logo-mark-beige.png",
+  },
   openGraph: {
     title: "KitePulse — Kite Mainnet Pulse",
     description:

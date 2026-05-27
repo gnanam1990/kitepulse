@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,22 @@ export function SiteHeader() {
       <div className="container flex h-14 max-w-screen-2xl items-center">
         <div className="mr-4 hidden md:flex">
           <Link href="/" className="mr-6 flex items-center space-x-2">
+            <Image
+              src="/brand/kite-logo-beige.png"
+              alt="Kite"
+              width={72}
+              height={32}
+              className="h-8 w-auto object-contain dark:hidden"
+              priority
+            />
+            <Image
+              src="/brand/kite-logo-white.png"
+              alt="Kite"
+              width={72}
+              height={32}
+              className="hidden h-8 w-auto object-contain dark:block"
+              priority
+            />
             <span className="hidden font-bold sm:inline-block">KitePulse</span>
           </Link>
         </div>
