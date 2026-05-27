@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import {
   AreaChart,
   Area,
@@ -16,27 +17,44 @@ interface HistoricalChartClientProps {
   label: string;
 }
 
+const subscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
+
 export function HistoricalChartClient({ data, color, label }: HistoricalChartClientProps) {
+  const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+  const gradientId = `gradient-hist-${label.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`;
+
+  if (!mounted) {
+    return <div className="h-48 min-h-48 w-full min-w-0" aria-hidden="true" />;
+  }
+
   return (
-    <div className="h-48 w-full">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="h-48 min-h-48 w-full min-w-0 overflow-hidden">
+      <ResponsiveContainer
+        width="100%"
+        height="100%"
+        minWidth={1}
+        minHeight={1}
+        initialDimension={{ width: 520, height: 192 }}
+      >
         <AreaChart data={data} margin={{ top: 5, right: 5, bottom: 5, left: 5 }}>
           <defs>
-            <linearGradient id={`gradient-hist-${label}`} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={color} stopOpacity={0.3} />
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
           <XAxis
             dataKey="day"
-            tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+            tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
             tickLine={false}
             axisLine={false}
             interval="preserveStartEnd"
           />
           <YAxis
-            tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+            tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
             tickLine={false}
             axisLine={false}
             width={40}
@@ -50,8 +68,8 @@ export function HistoricalChartClient({ data, color, label }: HistoricalChartCli
           />
           <Tooltip
             contentStyle={{
-              background: "hsl(var(--card))",
-              border: "1px solid hsl(var(--border))",
+              background: "var(--card)",
+              border: "1px solid var(--border)",
               borderRadius: "6px",
               fontSize: "12px",
               padding: "8px 12px",
@@ -71,7 +89,7 @@ export function HistoricalChartClient({ data, color, label }: HistoricalChartCli
             dataKey="value"
             stroke={color}
             strokeWidth={2}
-            fill={`url(#gradient-hist-${label})`}
+            fill={`url(#${gradientId})`}
             isAnimationActive={false}
           />
         </AreaChart>

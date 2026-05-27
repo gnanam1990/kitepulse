@@ -14,10 +14,10 @@ export async function HistoricalTrends() {
     <div className="space-y-4">
       <h2 className="text-xl font-bold tracking-tight">30-Day Trends</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <TrendCard title="Daily Transactions" data={txData} color="#3b82f6" />
-        <TrendCard title="Daily Volume ($)" data={volumeData} color="#10b981" />
-        <TrendCard title="Daily Active Agents" data={agentsData} color="#8b5cf6" />
-        <TrendCard title="Daily Active Services" data={servicesData} color="#f59e0b" />
+        <TrendCard title="Daily Transactions" data={txData} color="var(--chart-1)" />
+        <TrendCard title="Daily Volume ($)" data={volumeData} color="var(--chart-2)" />
+        <TrendCard title="Daily Active Agents" data={agentsData} color="var(--chart-3)" />
+        <TrendCard title="Daily Active Services" data={servicesData} color="var(--chart-4)" />
       </div>
     </div>
   );

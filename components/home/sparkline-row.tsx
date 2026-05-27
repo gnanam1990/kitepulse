@@ -12,10 +12,10 @@ export async function SparklineRow() {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <SparklineCard title="Transactions / h" data={txData} color="#3b82f6" />
-      <SparklineCard title="Volume / h ($)" data={volumeData} color="#10b981" />
-      <SparklineCard title="Active Agents / h" data={agentsData} color="#8b5cf6" />
-      <SparklineCard title="Active Services / h" data={servicesData} color="#f59e0b" />
+      <SparklineCard title="Transactions / h" data={txData} color="var(--chart-1)" />
+      <SparklineCard title="Volume / h ($)" data={volumeData} color="var(--chart-2)" />
+      <SparklineCard title="Active Agents / h" data={agentsData} color="var(--chart-3)" />
+      <SparklineCard title="Active Services / h" data={servicesData} color="var(--chart-4)" />
     </div>
   );
 }
