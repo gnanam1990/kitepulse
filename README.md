@@ -10,7 +10,7 @@
 
 - **Production:** https://kitepulse.vercel.app
 - **Host:** Vercel (`kitepulse`)
-- **Status:** production build verified; live metrics require a public KiteIndex GraphQL endpoint via `NEXT_PUBLIC_KITEINDEX_URL`
+- **Status:** production build verified; live metrics require a public KiteIndex GraphQL endpoint via `NEXT_PUBLIC_KITEINDEX_URL`. Production no longer falls back to localhost.
 - **Last verified:** 2026-05-23
 
 ## What this is

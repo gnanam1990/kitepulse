@@ -1,6 +1,8 @@
+const DEV_KITEINDEX_URL = "http://localhost:42069/graphql/public";
+
 const KITEINDEX_URL =
   process.env.NEXT_PUBLIC_KITEINDEX_URL ||
-  "http://localhost:42069/graphql/public";
+  (process.env.NODE_ENV === "development" ? DEV_KITEINDEX_URL : "");
 
 const EMPTY_KITEINDEX_RESPONSE = {
   transferEvents: { items: [] },
@@ -13,6 +15,11 @@ export async function gqlQuery<T>(
   query: string,
   variables?: Record<string, unknown>
 ): Promise<T> {
+  if (!KITEINDEX_URL) {
+    console.warn("KiteIndex unavailable: NEXT_PUBLIC_KITEINDEX_URL is not configured");
+    return EMPTY_KITEINDEX_RESPONSE as T;
+  }
+
   try {
     const res = await fetch(KITEINDEX_URL, {
       method: "POST",
