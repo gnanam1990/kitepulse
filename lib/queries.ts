@@ -252,18 +252,19 @@ export async function getHourlyBuckets(
   );
 
   const items = data.transferEvents.items;
-  const now = Math.floor(Date.now() / 1000);
+  // Bucket window must align with the query window (`since`) so the oldest
+  // hour of fetched data is not dropped. Buckets tile [since, since + 24h).
   const buckets: Map<number, TransferEvent[]> = new Map();
 
   for (let i = 0; i < 24; i++) {
-    const hourStart = now - (23 - i) * 3600;
+    const hourStart = since + i * 3600;
     buckets.set(hourStart, []);
   }
 
   for (const t of items) {
     const ts = Number(t.timestamp);
     for (let i = 0; i < 24; i++) {
-      const hourStart = now - (23 - i) * 3600;
+      const hourStart = since + i * 3600;
       const hourEnd = hourStart + 3600;
       if (ts >= hourStart && ts < hourEnd) {
         buckets.get(hourStart)!.push(t);
@@ -709,18 +710,19 @@ export async function getDailyBuckets(
   );
 
   const items = data.transferEvents.items;
-  const now = Math.floor(Date.now() / 1000);
+  // Bucket window must align with the query window (`since`) so the oldest
+  // day of fetched data is not dropped. Buckets tile [since, since + days).
   const buckets: Map<number, TransferEvent[]> = new Map();
 
   for (let i = 0; i < days; i++) {
-    const dayStart = now - (days - 1 - i) * 86400;
+    const dayStart = since + i * 86400;
     buckets.set(dayStart, []);
   }
 
   for (const t of items) {
     const ts = Number(t.timestamp);
     for (let i = 0; i < days; i++) {
-      const dayStart = now - (days - 1 - i) * 86400;
+      const dayStart = since + i * 86400;
       const dayEnd = dayStart + 86400;
       if (ts >= dayStart && ts < dayEnd) {
         buckets.get(dayStart)!.push(t);
