@@ -1,127 +1,127 @@
 # KitePulse
 
-> Real-time public dashboard for Kite Mainnet — the pulse of the agentic economy.
+> A public metrics dashboard for Kite Mainnet — the pulse of the on-chain agentic economy.
 
-[GitHub](https://github.com/gnanam1990/kitepulse) · Powered by [KiteIndex](https://github.com/gnanam1990/kiteindex)
+## Overview
 
----
-
-## Deployment
-
-- **Production:** https://kitepulse.vercel.app
-- **Host:** Vercel (`kitepulse`)
-- **Status:** production build verified; live metrics require a public KiteIndex GraphQL endpoint via `NEXT_PUBLIC_KITEINDEX_URL`. Production no longer falls back to localhost.
-- **Last verified:** 2026-05-23
-
-## What this is
-
-KitePulse is a real-time public dashboard showing every transaction, transfer, bridge, and staking event on Kite Mainnet — with leaderboards, agent rankings, and a live activity feed.
-
-If Etherscan is the explorer for Ethereum, KitePulse is the explorer-plus-pulse-of-life for Kite's agentic economy. Etherscan answers "what's in this block?" KitePulse answers "what's the network doing right now, and who matters on it?"
+KitePulse is a read-only Next.js dashboard that visualizes activity on Kite Mainnet: transfers, bridge flows, staking, agent and service leaderboards, and a live event feed. It reads from a KiteIndex GraphQL endpoint and falls back to direct chain queries (via viem) for individual transaction details. It has no database, authentication, or write-side functionality of its own — it is purely a presentation layer over an external indexer.
 
 ## Features
 
-- Real-time activity feed (auto-refreshes every 5 seconds)
-- 4 live aggregate metrics (transactions, volume, active agents, active services) with 24h trend sparklines
-- Agent leaderboard sorted by spend or transaction count
-- Service leaderboard sorted by revenue or unique payers
-- Bridge flow visualization between Avalanche and Kite
-- Validator + delegator stats with rankings
-- Individual transaction, agent, and service detail pages
-- Global search with smart input detection
-- Dark mode default with light mode toggle
-- Open Graph images for social sharing
+- Live activity feed of recent transfers (client-side polling).
+- Headline 24h aggregate metrics (transaction count, volume, active agents, active services) with deltas vs. the prior 24h and 24h sparklines.
+- Historical trend charts (daily buckets) for the headline metrics.
+- Agent leaderboard, sortable by spend or transaction count, over a 24h or 7d window.
+- Service leaderboard, sortable by revenue or unique payers, over a 24h or 7d window.
+- Per-agent and per-service profile pages with recent transfers and top payers.
+- Bridge activity view (inbound/outbound transfers between Avalanche and Kite).
+- Staking view with validator and delegator registrations.
+- Transaction detail pages that merge indexer data with an on-chain (viem) fallback.
+- Global search with input-type detection (address vs. transaction hash).
+- A read-only JSON API under `/api/v1/*`.
+- Open Graph images for shareable links; dark mode by default with a light-mode toggle.
 
-## Architecture
+See [Status](#status) for which of these are exact vs. approximate.
 
-```
-┌──────────────────────────────────────┐
-│  Browser (kitepulse.xyz)             │
-│  - Next.js server components         │
-│  - Client polling for live events    │
-│  - Tailwind + shadcn UI              │
-└──────────┬───────────────────────────┘
-           │
-           │ HTTP (GraphQL queries every 5–10s)
-           │
-           ▼
-┌──────────────────────────────────────┐
-│  KiteIndex (existing)                │
-│  - /graphql/public — read endpoint   │
-│  - Indexes: USDC.e, Lucid, Staking   │
-│  - Postgres backend                  │
-└──────────┬───────────────────────────┘
-           │
-           │ JSON-RPC (with retry transport)
-           │
-           ▼
-┌──────────────────────────────────────┐
-│  Kite Mainnet                        │
-│  - Chain ID 2366                     │
-│  - Public RPC, 4 regional endpoints  │
-└──────────────────────────────────────┘
+## Tech stack
+
+- Next.js 16 (App Router) with React 19 and TypeScript
+- Tailwind CSS v4 and shadcn/ui (Base UI primitives)
+- Recharts (sparklines and time-series charts)
+- viem (chain client for transaction-detail fallback)
+- next-themes (theme switching), lucide-react (icons)
+- Data source: a KiteIndex GraphQL endpoint (external)
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 18.18+ (Next.js 16 / React 19)
+- npm (a `package-lock.json` is committed)
+- Access to a KiteIndex GraphQL endpoint for live data (optional in development — see Configuration)
+
+### Installation
+
+```bash
+npm install
 ```
 
-KitePulse is purely a frontend on top of KiteIndex's GraphQL endpoint. It does not have its own database, authentication, or write-side functionality. All read-only.
+### Configuration
 
-## Stack
+Environment variables read by the application:
 
-- Next.js 15 (App Router)
-- TypeScript + Tailwind + shadcn/ui
-- Recharts (sparklines and time-series)
-- viem (chain queries for tx details)
-- KiteIndex (data source)
+| Variable | Required | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_KITEINDEX_URL` | Recommended | URL of the KiteIndex GraphQL endpoint the dashboard queries. If unset in production, indexer-backed views render empty (queries return empty results rather than erroring). In development (`NODE_ENV=development`) it defaults to `http://localhost:42069/graphql/public`. |
 
-## Routes
+There is no `.env.example` in the repo. Create a `.env.local` if you need to override the endpoint:
+
+```bash
+echo 'NEXT_PUBLIC_KITEINDEX_URL=https://your-kiteindex-host/graphql/public' > .env.local
+```
+
+The Kite chain RPC used for the transaction-detail fallback is currently hard-coded (`lib/kite-chain.ts`, chain ID `2366`) and is not configurable via an environment variable.
+
+### Running
+
+```bash
+npm run dev     # start the dev server
+npm run build   # production build
+npm run start   # serve the production build
+npm run lint    # run ESLint
+```
+
+## Usage
+
+### Pages
 
 | Route | Purpose |
 |---|---|
-| `/` | Home: hero with live counters, event feed, sparkline charts |
-| `/agents` | Leaderboard of agents by activity and spend |
-| `/agents/[id]` | Single agent profile with transaction history |
-| `/services` | Leaderboard of top-earning services |
+| `/` | Home: live feed, headline metrics with sparklines, historical trends |
+| `/agents` | Agent leaderboard (sort by spend or tx count) |
+| `/agents/[id]` | Single agent profile |
+| `/services` | Service leaderboard (sort by revenue or unique payers) |
 | `/services/[address]` | Single service profile with top payers |
-| `/bridges` | Cross-chain flow visualization (Avalanche ↔ Kite) |
-| `/staking` | Validator + delegator leaderboards |
-| `/tx/[hash]` | Single transaction detail with viem fallback |
-| `/about` | What KitePulse is, who built it, FAQ |
+| `/bridges` | Bridge transfers between Avalanche and Kite |
+| `/staking` | Validators and delegators |
+| `/tx/[hash]` | Transaction detail (indexer data plus viem fallback) |
+| `/compare`, `/compare/agents`, `/compare/services` | Side-by-side comparison views |
+| `/about` | What KitePulse is, links, and FAQ |
 
-## Try it locally
+### JSON API
 
-```bash
-git clone https://github.com/gnanam1990/kitepulse
-cd kitepulse
-npm install
-cp .env.local.example .env.local
-npm run dev
+Read-only endpoints returning JSON (with caching and limit guards):
+
+| Endpoint | Notes |
+|---|---|
+| `GET /api/v1/transfers` | Recent transfers and 24h aggregates (`limit` ≤ 100) |
+| `GET /api/v1/agents` | Agent leaderboard, or a single agent via `?address=` (`window`, `sort`, `limit`) |
+| `GET /api/v1/services` | Service leaderboard, or a single service via `?address=` |
+| `GET /api/v1/bridges` | Bridge activity (`window`, `limit` ≤ 500) |
+| `GET /api/v1/staking` | Validators and/or delegators (`type`, `limit` ≤ 500) |
+| `GET /api/v1/tx?hash=` | Transaction detail for a `0x` hash |
+| `GET /api/hourly?metric=` | Hourly buckets for a metric (sparkline data) |
+| `GET /api/transfers?limit=` | Recent transfers (used by the live feed) |
+
+## Project structure
+
+```
+app/            Next.js App Router routes (pages, API routes, OG images)
+components/     UI components (home widgets, layout, shadcn/ui primitives)
+lib/            Data layer: KiteIndex GraphQL client, queries, chain client, registry
+public/         Static assets and registry.json (service-name registry)
 ```
 
-Requires KiteIndex running locally on port 42069. To start KiteIndex:
+## Status
 
-```bash
-git clone https://github.com/gnanam1990/kiteindex
-cd kiteindex/indexer
-KITEINDEX_FAKE_KPASS=1 npx ponder dev --disable-ui
-```
+Preview / personal project. The dashboard builds and runs, and renders live data when pointed at a populated KiteIndex endpoint. Honest caveats:
 
-(See [KiteIndex README](https://github.com/gnanam1990/kiteindex) for full setup.)
-
-## Sister projects
-
-- [KiteIndex](https://github.com/gnanam1990/kiteindex) — the GraphQL indexer that powers KitePulse
-- [KiteWallet](https://github.com/gnanam1990/kitewallet) — wallet viewer for individual addresses on Kite
-
-## Contributing
-
-Issues and PRs welcome. Especially:
-- New empty-state copy ideas
-- Performance improvements
-- Bug reports with screenshots
-
-## Credits
-
-Built by [Gnanam](https://twitter.com/0x_art) ([@gnanam1990 on GitHub](https://github.com/gnanam1990)).
+- **Aggregates and leaderboards are approximate.** Metrics such as 24h volume, active counts, hourly/daily buckets, and the agent/service leaderboards are computed client-side from a single capped page of transfer events (e.g. up to 1,000 events for 24h aggregates, up to 5,000 for leaderboards and daily charts). For high-volume windows these figures undercount and the leaderboard rankings are best-effort, not exact.
+- **Single RPC endpoint.** The transaction-detail fallback uses one hard-coded Kite RPC URL with no retry or multi-region transport.
+- **Service-name registry is empty.** `public/registry.json` ships with no entries, so services display as raw addresses until entries are added.
+- **No automated tests.** There is no test suite in the repo.
+- **Graceful degradation.** If the indexer is unreachable or unconfigured, queries return empty data and the UI shows empty states rather than errors.
 
 ## License
 
-MIT
+No license specified. (No `LICENSE` file is present in the repository.)
