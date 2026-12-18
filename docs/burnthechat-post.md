@@ -4,11 +4,23 @@
 
 **One-liner:** Ask a question about Kite Mainnet and get a real dashboard screen back. OpenUI picks the components, KitePulse code computes every number, and nothing on the screen can move money.
 
-**Track:** Application
+**Track:** Slow Burn (Application)
+
+**Video:** _TODO — paste the YouTube or Loom link (https://youtu.be/VIDEO_ID or https://www.loom.com/share/VIDEO_ID)_
 
 **Repo:** https://github.com/gnanam1990/kitepulse
 
 **Teammates:** _TODO — add teammates, or "solo"_
+
+## X post (draft, not posted)
+
+> Ask Kite mainnet a question, get a real dashboard screen back. Built with @openuidev for Burn The Chat: OpenUI picks the components, KitePulse code computes every number, nothing can move money. Labelled mainnet snapshot.
+>
+> https://github.com/gnanam1990/kitepulse
+>
+> VIDEO_LINK
+
+Replace `VIDEO_LINK` with the YouTube or Loom link before posting.
 
 ## What it does
 

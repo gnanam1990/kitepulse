@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/ask/route";
-import { aggregateTransfers, calcDelta } from "@/lib/aggregate";
+import { aggregateTransfers, deltaVsPrevious } from "@/lib/aggregate";
 import { buildFacts, detectIntent, getNetworkStats } from "@/lib/ask/facts";
 import { createThesysModel, ProviderError } from "@/lib/ask/live";
 import { fallbackProgram, validateProgram } from "@/lib/ask/program";
@@ -20,7 +22,14 @@ describe("volume delta", () => {
     const current = aggregateTransfers(inWindow(snap.asOf - DAY, snap.asOf)).volume;
     const previous = aggregateTransfers(inWindow(snap.asOf - 2 * DAY, snap.asOf - DAY)).volume;
     const volume = getNetworkStats(snap).find((s) => s.metric === "volume")!;
-    expect(volume.deltaPercent).toBeCloseTo(calcDelta(Number(current), Number(previous)), 6);
+    expect(volume.deltaPercent).toBeCloseTo(deltaVsPrevious(current, previous)!, 6);
+  });
+
+  it("gives Ask no percentage when the previous window was quiet", () => {
+    const quiet = { ...snap, transfers: snap.transfers.filter((t) => Number(t.timestamp) >= snap.asOf - DAY) };
+    const stats = getNetworkStats(quiet);
+    expect(stats.every((s) => s.value === 0 || s.deltaPercent === null)).toBe(true);
+    expect(stats.some((s) => s.deltaPercent === null)).toBe(true);
   });
 });
 
@@ -123,5 +132,65 @@ describe("Thesys stream", () => {
       fetch: (async () => new Response(body, { status: 200 })) as typeof fetch,
     });
     await expect(model("sys", "user")).rejects.toBeInstanceOf(ProviderError);
+  });
+});
+
+describe("untrusted program bounds", () => {
+  const facts = buildFacts(BUSY, snap);
+
+  it("refuses programs whose references expand past the node bound, before parsing them", () => {
+    // Each level repeats the next one four times: 4^9 notes from a few hundred characters.
+    const levels = Array.from({ length: 9 }, (_, i) => `a${i} = [a${i + 1}, a${i + 1}, a${i + 1}, a${i + 1}]`);
+    const program = [`root = Screen("Busy", [a0])`, ...levels, `a9 = Note("Quiet window.", "info")`].join("\n");
+    expect(program.length).toBeLessThan(1_000);
+    const result = validateProgram(program, facts);
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain("program expands too many references");
+  });
+
+  it("splits statements the way the parser does, so a nested `name =` line cannot hide references", () => {
+    // Inside brackets `z0 = 1,` is part of a0, not a new statement.
+    const levels = Array.from({ length: 9 }, (_, i) =>
+      [`a${i} = [`, ` z${i} = 1,`, ` a${i + 1}, a${i + 1}, a${i + 1}, a${i + 1}`, `]`].join("\n"),
+    );
+    const program = [`root = Screen("Busy", [a0])`, ...levels, `a9 = Note("Quiet window.", "info")`].join("\n");
+    expect(validateProgram(program, facts).errors).toContain("program expands too many references");
+  });
+
+  it("counts `@name` references too, which the parser resolves like plain names", () => {
+    const levels = Array.from({ length: 9 }, (_, i) => `a${i} = [@a${i + 1}, @a${i + 1}, @a${i + 1}, @a${i + 1}]`);
+    const program = [`root = Screen("Busy", [a0])`, ...levels, `a9 = Note("Quiet window.", "info")`].join("\n");
+    expect(validateProgram(program, facts).errors).toContain("program expands too many references");
+  });
+
+  it("does not count a statement name inside a string or comment as a reference", () => {
+    const words = Array.from({ length: 250 }, () => "b1").join(" ");
+    const program = fallbackProgram(facts).replace(/^root = Screen\("[^"]*"/, `root = Screen("${words.slice(0, 70)}"`);
+    const commented = `${program}\n# ${words}`;
+    expect(validateProgram(commented, facts).errors).not.toContain("program expands too many references");
+  });
+
+  it("refuses self-referencing programs", () => {
+    const program = `root = Screen("Busy", [a])\na = [b]\nb = [a]`;
+    expect(validateProgram(program, facts).ok).toBe(false);
+  });
+
+  it("turns a parser exception into a validation failure, so the fallback screen is used", () => {
+    const program = 'root = Screen("Kite", ' + "[".repeat(5000) + "]".repeat(5000) + ")";
+    expect(program.length).toBeLessThan(12_000);
+    expect(() => validateProgram(program, facts)).not.toThrow();
+    expect(validateProgram(program, facts).ok).toBe(false);
+  });
+
+  it("still accepts the code-built screen and the recorded replay programs", () => {
+    expect(validateProgram(fallbackProgram(facts), facts).ok).toBe(true);
+    const dir = join(process.cwd(), "fixtures", "replay");
+    const files = readdirSync(dir).filter((f) => f.endsWith(".oui"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const [header, ...body] = readFileSync(join(dir, file), "utf8").replace(/\r\n/g, "\n").split("\n");
+      const question = header.replace(/^#\s*question:\s*/, "");
+      expect(validateProgram(body.join("\n"), buildFacts(question, snap)), file).toEqual({ ok: true, errors: [] });
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { createParser } from "@openuidev/lang-core";
+import { createParser, split, tokenize } from "@openuidev/lang-core";
 import type { Metric } from "@/lib/aggregate";
 import { ASK_ACTIONS, askSpec, NOTE_TONES } from "./spec";
 import type { AskFacts, Intent } from "./types";
@@ -16,6 +16,10 @@ const MAX_BLOCKS = 5;
 const MAX_STATS = 4;
 const MAX_NOTE_CHARS = 160;
 const MAX_TITLE_CHARS = 80;
+/** A screen has at most MAX_NODES components, so a few more statements is generous. */
+const MAX_STATEMENTS = 80;
+/** References counted after expansion; reuse past this is an expansion attack. */
+const MAX_EXPANDED_REFS = 200;
 
 export const SYSTEM_PREAMBLE =
   "You arrange one read-only screen that answers a question about Kite Mainnet activity (USDC.e payments between AI agents and services). " +
@@ -83,7 +87,7 @@ export function modelInput(question: string, facts: AskFacts): string {
     intent: facts.intent,
     dataIsSnapshot: true,
     usdcePausedSinceSnapshot: facts.snapshot.usdcePaused,
-    stats: facts.stats.map((s) => ({ id: s.id, label: s.label, direction: Math.sign(Math.round(s.deltaPercent)) })),
+    stats: facts.stats.map((s) => ({ id: s.id, label: s.label, direction: s.deltaPercent === null ? null : Math.sign(Math.round(s.deltaPercent)) })),
     series: facts.series.map((s) => ({ id: s.id, label: s.label })),
     leaders: facts.leaders.map((l) => ({ id: l.id, label: l.label, hasRows: l.rows.length > 0, pageId: l.pageId })),
     feed: facts.feed ? { id: facts.feed.id, hasRows: facts.feed.rows.length > 0 } : null,
@@ -307,10 +311,65 @@ class ProgramChecker {
 
 const parser = createParser(askSpec.toJSONSchema(), "Screen");
 
+/**
+ * Token kinds that name something, from lang-core 1.3.0's `const enum T`
+ * (Ident, Type, StateVar, BuiltinCall: `@name` without parentheses resolves
+ * like `name`). The package is pinned; tests/ask/hardening.test.ts fails if
+ * these drift.
+ */
+const NAME_TOKENS: ReadonlySet<number> = new Set([16, 17, 18, 35]);
+
+/**
+ * The parser resolves references by copying, so `a = [b, b]`, `b = [c, c]` …
+ * grows exponentially from a short program. This splits statements with the
+ * parser's own tokenizer and counts each statement's references after
+ * expansion (capped, memoised) before the parser resolves anything.
+ */
+function referenceBound(program: string): string | null {
+  const statements = split(tokenize(program));
+  if (statements.length > MAX_STATEMENTS) return "program has too many statements";
+  const refs = new Map<string, string[]>();
+  for (const stmt of statements) {
+    const names = stmt.tokens.filter((t) => NAME_TOKENS.has(t.t) && typeof t.v === "string").map((t) => t.v as string);
+    refs.set(stmt.id, names);
+  }
+  const over = MAX_EXPANDED_REFS + 1;
+  const sizes = new Map<string, number>();
+  const size = (name: string, path: Set<string>): number => {
+    const known = sizes.get(name);
+    if (known !== undefined) return known;
+    if (path.has(name)) return over; // a cycle never resolves
+    path.add(name);
+    let total = 1;
+    for (const ref of refs.get(name) ?? []) {
+      if (refs.has(ref)) total = Math.min(over, total + size(ref, path));
+      if (total >= over) break;
+    }
+    path.delete(name);
+    sizes.set(name, total);
+    return total;
+  };
+  for (const name of refs.keys()) {
+    if (size(name, new Set()) > MAX_EXPANDED_REFS) return "program expands too many references";
+  }
+  return null;
+}
+
 /** Parses with the SDK and fails closed on anything outside the request's facts. */
 export function validateProgram(program: string, facts: AskFacts): ValidationResult {
   if (program.length > MAX_PROGRAM_CHARS) return { ok: false, errors: ["program exceeds the size bound"] };
   if (program.trim() === "") return { ok: false, errors: ["empty program"] };
+  try {
+    const bound = referenceBound(program);
+    if (bound) return { ok: false, errors: [bound] };
+    return checkParsed(program, facts);
+  } catch {
+    // e.g. deep nesting overflowing the parser's stack: invalid, so the fallback screen is used.
+    return { ok: false, errors: ["program could not be parsed"] };
+  }
+}
+
+function checkParsed(program: string, facts: AskFacts): ValidationResult {
   const parsed = parser.parse(program);
   const errors: string[] = [];
   if (parsed.meta.incomplete) errors.push("program is incomplete");

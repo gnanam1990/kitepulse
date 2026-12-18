@@ -11,8 +11,8 @@ vi.mock("@/lib/kiteindex", () => ({
 
 import {
   aggregateTransfers,
-  calcDelta,
   dailyBuckets,
+  deltaVsPrevious,
   hourlyBuckets,
   rankAgents,
   rankServices,
@@ -59,10 +59,17 @@ describe("pure aggregation helpers", () => {
     expect(aggregateTransfers([])).toEqual({ txCount: 0, volume: BigInt(0), agents: 0, services: 0 });
   });
 
-  it("computes the dashboard delta, including the zero baseline rule", () => {
-    expect(calcDelta(150, 100)).toBe(50);
-    expect(calcDelta(5, 0)).toBe(100);
-    expect(calcDelta(0, 0)).toBe(0);
+  it("computes the dashboard delta, and gives no percentage without a baseline", () => {
+    expect(deltaVsPrevious(150, 100)).toBe(50);
+    expect(deltaVsPrevious(0, 0)).toBe(0);
+    // A quiet or unreadable previous window has no percentage, not +100%.
+    expect(deltaVsPrevious(5, 0)).toBeNull();
+    expect(deltaVsPrevious(5, null)).toBeNull();
+  });
+
+  it("compares raw USDC.e units, so cents are never rounded into a zero baseline", () => {
+    expect(deltaVsPrevious(BigInt(1_250_000), BigInt(500_000))).toBe(150);
+    expect(deltaVsPrevious(BigInt(1_000_000), BigInt(0))).toBeNull();
   });
 
   it("puts each transfer in one of 24 hourly buckets ending now", () => {
