@@ -1,0 +1,5 @@
+# question: How busy is Kite right now compared with yesterday?
+root = Screen("Kite activity against the day before", [trend, cards, note])
+trend = TrendChart("se-tx-hourly")
+cards = StatCards(["st-tx", "st-agents", "st-services"])
+note = Note("Counts come from the snapshot, not a live feed.", "info")

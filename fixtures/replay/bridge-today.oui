@@ -1,0 +1,5 @@
+# question: How much came across the bridge today?
+root = Screen("Bridge flow today", [note, flow, spark])
+note = Note("The bridge was quiet in this window.", "info")
+flow = BridgeFlow("br-main", @OpenPage("pg-bridges"))
+spark = Sparkline("se-volume-hourly")

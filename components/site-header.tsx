@@ -9,6 +9,7 @@ import { SearchAutocomplete } from "@/components/search-autocomplete";
 import { Menu, X } from "lucide-react";
 
 const navLinks = [
+  { href: "/ask", label: "Ask" },
   { href: "/agents", label: "Agents" },
   { href: "/services", label: "Services" },
   { href: "/bridges", label: "Bridges" },

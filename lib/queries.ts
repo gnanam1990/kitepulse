@@ -1,5 +1,6 @@
 import { gqlQuery } from "./kiteindex";
 import { publicClient } from "./kite-chain";
+import { aggregateTransfers, dailyBuckets, hourlyBuckets, rankAgents, rankServices } from "./aggregate";
 
 // Types for KiteIndex GraphQL responses
 
@@ -177,23 +178,7 @@ export async function get24hAggregates(): Promise<Aggregates> {
     { since }
   );
 
-  const items = data.transferEvents.items;
-  const agents = new Set<string>();
-  const services = new Set<string>();
-  let volume = BigInt(0);
-
-  for (const t of items) {
-    agents.add(t.from.toLowerCase());
-    services.add(t.to.toLowerCase());
-    volume += BigInt(t.value);
-  }
-
-  return {
-    txCount: items.length,
-    volume,
-    agents: agents.size,
-    services: services.size,
-  };
+  return aggregateTransfers(data.transferEvents.items);
 }
 
 /** Get previous 24h aggregates for delta calculation */
@@ -213,23 +198,7 @@ export async function get24hPrevious(): Promise<Aggregates> {
     { start, end }
   );
 
-  const items = data.transferEvents.items;
-  const agents = new Set<string>();
-  const services = new Set<string>();
-  let volume = BigInt(0);
-
-  for (const t of items) {
-    agents.add(t.from.toLowerCase());
-    services.add(t.to.toLowerCase());
-    volume += BigInt(t.value);
-  }
-
-  return {
-    txCount: items.length,
-    volume,
-    agents: agents.size,
-    services: services.size,
-  };
+  return aggregateTransfers(data.transferEvents.items);
 }
 
 /** Get hourly buckets for sparkline charts (last 24 hours) */
@@ -251,45 +220,7 @@ export async function getHourlyBuckets(
     { since }
   );
 
-  const items = data.transferEvents.items;
-  const now = Math.floor(Date.now() / 1000);
-  const buckets: Map<number, TransferEvent[]> = new Map();
-
-  for (let i = 0; i < 24; i++) {
-    const hourStart = now - (23 - i) * 3600;
-    buckets.set(hourStart, []);
-  }
-
-  for (const t of items) {
-    const ts = Number(t.timestamp);
-    for (let i = 0; i < 24; i++) {
-      const hourStart = now - (23 - i) * 3600;
-      const hourEnd = hourStart + 3600;
-      if (ts >= hourStart && ts < hourEnd) {
-        buckets.get(hourStart)!.push(t);
-        break;
-      }
-    }
-  }
-
-  return Array.from(buckets.entries()).map(([hour, events]) => {
-    let value: number;
-    switch (metric) {
-      case "txCount":
-        value = events.length;
-        break;
-      case "volume":
-        value = events.reduce((sum, e) => sum + Number(BigInt(e.value) / BigInt(1e6)), 0);
-        break;
-      case "agents":
-        value = new Set(events.map((e) => e.from.toLowerCase())).size;
-        break;
-      case "services":
-        value = new Set(events.map((e) => e.to.toLowerCase())).size;
-        break;
-    }
-    return { hour, value };
-  });
+  return hourlyBuckets(data.transferEvents.items, metric, Math.floor(Date.now() / 1000));
 }
 
 // ==================== Phase 2 queries ====================
@@ -315,45 +246,7 @@ export async function getAgentLeaderboard(
     { since, limit: Math.min(limit * 10, 5000) }
   );
 
-  const agentMap = new Map<string, {
-    txCount: number;
-    totalSpent: bigint;
-    services: Set<string>;
-    lastActive: string;
-  }>();
-
-  for (const t of data.transferEvents.items) {
-    const addr = t.from.toLowerCase();
-    const existing = agentMap.get(addr) ?? {
-      txCount: 0,
-      totalSpent: BigInt(0),
-      services: new Set<string>(),
-      lastActive: t.timestamp,
-    };
-    existing.txCount++;
-    existing.totalSpent += BigInt(t.value);
-    existing.services.add(t.to.toLowerCase());
-    if (Number(t.timestamp) > Number(existing.lastActive)) {
-      existing.lastActive = t.timestamp;
-    }
-    agentMap.set(addr, existing);
-  }
-
-  const entries: AgentEntry[] = Array.from(agentMap.entries()).map(([address, data]) => ({
-    address,
-    txCount: data.txCount,
-    totalSpent: data.totalSpent,
-    servicesUsed: data.services.size,
-    lastActive: data.lastActive,
-  }));
-
-  entries.sort((a, b) =>
-    sortBy === "spend"
-      ? Number(b.totalSpent - a.totalSpent)
-      : b.txCount - a.txCount
-  );
-
-  return entries.slice(0, limit);
+  return rankAgents(data.transferEvents.items, sortBy, limit);
 }
 
 /** Get service leaderboard - top addresses by revenue or unique payers */
@@ -377,45 +270,7 @@ export async function getServiceLeaderboard(
     { since, limit: Math.min(limit * 10, 5000) }
   );
 
-  const serviceMap = new Map<string, {
-    revenue: bigint;
-    payers: Set<string>;
-    txCount: number;
-    lastPaid: string;
-  }>();
-
-  for (const t of data.transferEvents.items) {
-    const addr = t.to.toLowerCase();
-    const existing = serviceMap.get(addr) ?? {
-      revenue: BigInt(0),
-      payers: new Set<string>(),
-      txCount: 0,
-      lastPaid: t.timestamp,
-    };
-    existing.revenue += BigInt(t.value);
-    existing.payers.add(t.from.toLowerCase());
-    existing.txCount++;
-    if (Number(t.timestamp) > Number(existing.lastPaid)) {
-      existing.lastPaid = t.timestamp;
-    }
-    serviceMap.set(addr, existing);
-  }
-
-  const entries: ServiceEntry[] = Array.from(serviceMap.entries()).map(([address, data]) => ({
-    address,
-    revenue: data.revenue,
-    uniquePayers: data.payers.size,
-    txCount: data.txCount,
-    lastPaid: data.lastPaid,
-  }));
-
-  entries.sort((a, b) =>
-    sortBy === "revenue"
-      ? Number(b.revenue - a.revenue)
-      : b.uniquePayers - a.uniquePayers
-  );
-
-  return entries.slice(0, limit);
+  return rankServices(data.transferEvents.items, sortBy, limit);
 }
 
 /** Get agent profile - transfers and aggregate stats for an address as sender */
@@ -708,45 +563,5 @@ export async function getDailyBuckets(
     { since }
   );
 
-  const items = data.transferEvents.items;
-  const now = Math.floor(Date.now() / 1000);
-  const buckets: Map<number, TransferEvent[]> = new Map();
-
-  for (let i = 0; i < days; i++) {
-    const dayStart = now - (days - 1 - i) * 86400;
-    buckets.set(dayStart, []);
-  }
-
-  for (const t of items) {
-    const ts = Number(t.timestamp);
-    for (let i = 0; i < days; i++) {
-      const dayStart = now - (days - 1 - i) * 86400;
-      const dayEnd = dayStart + 86400;
-      if (ts >= dayStart && ts < dayEnd) {
-        buckets.get(dayStart)!.push(t);
-        break;
-      }
-    }
-  }
-
-  return Array.from(buckets.entries()).map(([dayStart, events]) => {
-    const date = new Date(dayStart * 1000);
-    const day = `${date.getMonth() + 1}/${date.getDate()}`;
-    let value: number;
-    switch (metric) {
-      case "txCount":
-        value = events.length;
-        break;
-      case "volume":
-        value = events.reduce((sum, e) => sum + Number(BigInt(e.value) / BigInt(1e6)), 0);
-        break;
-      case "agents":
-        value = new Set(events.map((e) => e.from.toLowerCase())).size;
-        break;
-      case "services":
-        value = new Set(events.map((e) => e.to.toLowerCase())).size;
-        break;
-    }
-    return { day, value };
-  });
+  return dailyBuckets(data.transferEvents.items, metric, days, Math.floor(Date.now() / 1000));
 }

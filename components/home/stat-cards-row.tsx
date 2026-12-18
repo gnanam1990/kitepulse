@@ -1,11 +1,7 @@
 import { StatCard } from "./stat-card";
 import { get24hAggregates, get24hPrevious } from "@/lib/queries";
 import { formatUSDCE } from "@/lib/utils";
-
-function calcDelta(current: number, previous: number): number {
-  if (previous === 0) return current > 0 ? 100 : 0;
-  return ((current - previous) / previous) * 100;
-}
+import { calcDelta } from "@/lib/aggregate";
 
 export async function StatCardsRow() {
   const [current, previous] = await Promise.all([

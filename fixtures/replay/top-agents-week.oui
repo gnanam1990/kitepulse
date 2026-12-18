@@ -1,0 +1,4 @@
+# question: Top 10 agents by spend this week
+root = Screen("Top spenders this week", [board, cards])
+board = LeaderTable("ld-main", @OpenPage("pg-agents"))
+cards = StatCards(["st-agents", "st-volume"])
