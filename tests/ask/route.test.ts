@@ -66,6 +66,8 @@ describe("POST /api/ask", () => {
   });
 
   it("limits questions per address", async () => {
+    // Addresses from these headers count only behind a proxy that overwrites them, as Vercel does.
+    vi.stubEnv("VERCEL", "1");
     const statuses: number[] = [];
     for (let i = 0; i < 12; i++) statuses.push((await ask({ question: "latest transfers" }, "198.51.100.1")).status);
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);

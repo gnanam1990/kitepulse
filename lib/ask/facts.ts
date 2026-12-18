@@ -9,7 +9,7 @@ import {
 } from "@/lib/aggregate";
 import type { BridgeTransfer, TransferEvent } from "@/lib/queries";
 import { getRegistryEntry } from "@/lib/registry";
-import { formatUSDCE } from "@/lib/utils";
+import { formatUSDCECents } from "@/lib/utils";
 import type { Snapshot } from "./snapshot";
 import type {
   AskFacts,
@@ -76,7 +76,11 @@ export function detectIntent(question: string): IntentPlan {
   const window: Window = WEEK.test(q) ? "7d" : "24h";
   if (BRIDGE.test(q)) return { intent: "bridges", window };
   if (LEADERS.test(q) && (SERVICES.test(q) || AGENTS.test(q))) {
-    const services = SERVICES.test(q) && !AGENTS.test(q);
+    // The subject is whichever word comes first: "top services by unique
+    // payers" ranks services, "top payers of services" ranks agents.
+    const serviceAt = q.search(SERVICES);
+    const agentAt = q.search(AGENTS);
+    const services = serviceAt >= 0 && (agentAt < 0 || serviceAt < agentAt);
     const byCount = /\b(count|number|transactions?|txs?|times)\b/i.test(q);
     const byPayers = /\b(payers|users|customers)\b/i.test(q);
     return {
@@ -95,7 +99,7 @@ export function detectIntent(question: string): IntentPlan {
   return { intent: "stats" };
 }
 
-const usd = (raw: bigint | string) => `$${formatUSDCE(raw.toString())}`;
+const usd = (raw: bigint | string) => `$${formatUSDCECents(raw.toString())}`;
 /** Transfers with from <= timestamp < to. */
 const between = (items: readonly TransferEvent[], from: number, to: number) =>
   items.filter((t) => Number(t.timestamp) >= from && Number(t.timestamp) < to);
@@ -304,10 +308,10 @@ function pagesFor(leaders: LeadersFact[], bridge: BridgeFact | null, entities: E
 /** Builds every fact an Ask screen for this question may show. */
 export function buildFacts(question: string, snap: Snapshot): AskFacts {
   const plan = detectIntent(question);
-  const series = [getSeries(snap, "txCount", "hourly"), getSeries(snap, "volume", "hourly")];
-  if (plan.intent === "trend" && !series.some((s) => s.metric === plan.metric && s.granularity === plan.granularity)) {
-    series.unshift(getSeries(snap, plan.metric, plan.granularity));
-  }
+  const defaults = [getSeries(snap, "txCount", "hourly"), getSeries(snap, "volume", "hourly")];
+  // The requested trend goes first (replay charts series[0]), with no duplicate.
+  const wanted = plan.intent === "trend" ? getSeries(snap, plan.metric, plan.granularity) : null;
+  const series = wanted ? [wanted, ...defaults.filter((s) => s.id !== wanted.id)] : defaults;
   const leaders = plan.intent === "leaders" ? [getLeaders(snap, plan)] : [];
   const bridge = plan.intent === "bridges" ? getBridges(plan.window) : null;
   const entities = plan.intent === "entity" ? [getEntity(snap, plan.address)] : [];

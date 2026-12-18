@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createModelBudget } from "@/lib/ask/budget";
+import { createModelBudget, createSharedModelBudget } from "@/lib/ask/budget";
+import { clientIp } from "@/lib/ask/clientIp";
 import { liveModelFromEnv } from "@/lib/ask/live";
-import { rateLimit } from "@/lib/ask/ratelimit";
+import { checkRateLimit } from "@/lib/ask/ratelimit";
+import { sharedCounterFromEnv } from "@/lib/ask/sharedCounter";
 import { runAsk } from "@/lib/ask/run";
 import { loadSnapshot } from "@/lib/ask/snapshot";
 
@@ -25,25 +27,12 @@ function sse(event: string, data: unknown): string {
   return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 }
 
-/** All model calls from this server instance share one per-minute budget. */
-const modelBudget = createModelBudget();
-
 /*
- * The client address for the rate limit. x-real-ip is set by the hosting
- * proxy; otherwise use the last x-forwarded-for hop, the one the nearest
- * proxy appended. The first hop is whatever the caller sent, so it is ignored.
+ * Model calls share one per-minute budget. With a shared store configured
+ * (UPSTASH_REDIS_REST_* or KV_REST_API_*) it holds across every server
+ * process; without one, each process keeps its own.
  */
-function clientIp(req: NextRequest): string {
-  const realIp = req.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-  const hops =
-    req.headers
-      .get("x-forwarded-for")
-      ?.split(",")
-      .map((h) => h.trim())
-      .filter(Boolean) ?? [];
-  return hops.at(-1) ?? "unknown";
-}
+const processBudget = createModelBudget();
 
 /** A question is at most 500 characters; 4 KB leaves room for JSON and escapes. */
 const MAX_BODY_BYTES = 4_096;
@@ -84,7 +73,8 @@ export async function POST(req: NextRequest) {
     return refuse(413, "Ask a question of 1 to 500 characters.");
   }
 
-  const rl = rateLimit(`ask:${clientIp(req)}`);
+  const shared = sharedCounterFromEnv();
+  const rl = await checkRateLimit(`ask:${clientIp(req.headers)}`, shared);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many questions. Wait a minute and ask again.", retryAfter: rl.retryAfter },
@@ -108,7 +98,7 @@ export async function POST(req: NextRequest) {
     result = await runAsk(parsed.data.question, {
       snapshot: loadSnapshot(),
       live: liveModelFromEnv(),
-      budget: modelBudget,
+      budget: shared ? createSharedModelBudget(shared) : processBudget,
       signal: req.signal,
     });
   } catch (error) {

@@ -5,6 +5,8 @@
  * prefix, and once too many are held the least recently used are dropped.
  */
 
+import type { WindowCounter } from "./sharedCounter";
+
 const PER_KEY_LIMIT = 5;
 const GLOBAL_LIMIT = 120;
 const WINDOW_MS = 60_000;
@@ -35,6 +37,34 @@ export function rateLimit(rawKey: string, now: number = Date.now()): { allowed: 
     hitsByKey.delete(oldest);
   }
   return { allowed: true };
+}
+
+/**
+ * The same limits kept in the shared store, so they hold across every server
+ * process. Counts are per fixed minute. With no store, or when the store
+ * cannot be read, this process's own limit above applies instead.
+ */
+export async function checkRateLimit(
+  rawKey: string,
+  counter: WindowCounter | null,
+  now: number = Date.now(),
+): Promise<{ allowed: boolean; retryAfter?: number }> {
+  if (!counter) return rateLimit(rawKey, now);
+  const key = rawKey.slice(0, MAX_KEY_CHARS);
+  const window = Math.floor(now / WINDOW_MS);
+  const wait = Math.max(1, Math.ceil(((window + 1) * WINDOW_MS - now) / 1000));
+  try {
+    if ((await counter(`kitepulse:rl:key:${key}:${window}`, WINDOW_MS)) > PER_KEY_LIMIT) {
+      return { allowed: false, retryAfter: wait };
+    }
+    if ((await counter(`kitepulse:rl:all:${window}`, WINDOW_MS)) > GLOBAL_LIMIT) {
+      return { allowed: false, retryAfter: wait };
+    }
+    return { allowed: true };
+  } catch (error) {
+    console.warn("Ask rate limit store unavailable, using this process's limit:", error instanceof Error ? error.name : "unknown");
+    return rateLimit(rawKey, now);
+  }
 }
 
 /** For tests. */

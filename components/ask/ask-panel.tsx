@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { AskFactsContext, askLibrary } from "@/lib/ask/library";
+import { clampQuestion, takeAutoAsk } from "@/lib/ask/question";
 import { AskError, askStream } from "@/lib/ask/stream";
 import type { AskFacts, AskMode, ReplayReason } from "@/lib/ask/types";
 
@@ -73,7 +74,7 @@ export function AskPanel({ initialQuestion }: { initialQuestion?: string }) {
   const abort = useRef<AbortController | null>(null);
 
   const ask = useCallback(async (text: string) => {
-    const q = text.trim().slice(0, 500);
+    const q = clampQuestion(text);
     if (!q) return;
     abort.current?.abort();
     const controller = new AbortController();
@@ -111,12 +112,16 @@ export function AskPanel({ initialQuestion }: { initialQuestion?: string }) {
     }
   }, []);
 
-  // Ask the question from the link once per mount, after the effect: under
-  // StrictMode's mount/unmount/mount the first timer is cleared before it
-  // fires, so exactly one request goes out and none is left hanging.
+  // A question from the link is only filled in, unless KitePulse's own ask
+  // bar sent it (an outside link must not spend the visitor's quota). Then it
+  // is asked once per mount, after the effect: under StrictMode's
+  // mount/unmount/mount the first timer is cleared before it fires (and
+  // before it uses up the mark), so exactly one request goes out.
   useEffect(() => {
     if (!initialQuestion) return;
-    const timer = setTimeout(() => void ask(initialQuestion), 0);
+    const timer = setTimeout(() => {
+      if (takeAutoAsk(initialQuestion)) void ask(initialQuestion);
+    }, 0);
     return () => {
       clearTimeout(timer);
       abort.current?.abort();

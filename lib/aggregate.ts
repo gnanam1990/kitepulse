@@ -45,7 +45,8 @@ function metricValue(events: readonly Movement[], metric: Metric): number {
     case "txCount":
       return events.length;
     case "volume":
-      return events.reduce((sum, e) => sum + Number(BigInt(e.value) / BigInt(1e6)), 0);
+      // Sum raw units, then cut to whole dollars once: cutting each transfer drops its cents.
+      return Number(events.reduce((sum, e) => sum + BigInt(e.value), BigInt(0)) / BigInt(1e6));
     case "agents":
       return new Set(events.map((e) => e.from.toLowerCase())).size;
     case "services":

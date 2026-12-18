@@ -22,7 +22,7 @@ import { rankAgents } from "@/lib/aggregate";
 import { buildFacts, detectIntent } from "@/lib/ask/facts";
 import { loadSnapshot, type Snapshot } from "@/lib/ask/snapshot";
 import { get24hAggregates, get24hPrevious, getAgentLeaderboard, getBridgeActivity } from "@/lib/queries";
-import { formatUSDCE } from "@/lib/utils";
+import { formatUSDCECents } from "@/lib/utils";
 
 let snap: Snapshot;
 beforeAll(() => {
@@ -98,7 +98,7 @@ describe("buildFacts", () => {
     expect(byMetric.txCount.value).toBe(current.txCount);
     expect(byMetric.agents.value).toBe(current.agents);
     expect(byMetric.services.value).toBe(current.services);
-    expect(byMetric.volume.display).toBe(`$${formatUSDCE(current.volume.toString())}`);
+    expect(byMetric.volume.display).toBe(`$${formatUSDCECents(current.volume.toString())}`);
     expect(byMetric.txCount.previous).toBe(previous.txCount);
     expect(current.txCount).toBeGreaterThan(0);
     expect(facts.snapshot).toMatchObject({ source: "snapshot", asOf: snap.asOf, usdcePaused: snap.usdce.paused });
@@ -110,7 +110,7 @@ describe("buildFacts", () => {
     const leaders = facts.leaders[0];
     const page = await getAgentLeaderboard("7d", "spend", 10);
     expect(leaders.rows.map((r) => r.address)).toEqual(page.map((p) => p.address));
-    expect(leaders.rows[0].amount).toBe(`$${formatUSDCE(page[0].totalSpent.toString())}`);
+    expect(leaders.rows[0].amount).toBe(`$${formatUSDCECents(page[0].totalSpent.toString())}`);
     expect(leaders.rows[0].txCount).toBe(page[0].txCount);
     expect(facts.pages.find((p) => p.id === leaders.pageId)?.href).toBe("/agents?window=7d&sort=spend");
     // Names come from the registry only; it has no entries, so none are guessed.
@@ -146,8 +146,12 @@ describe("buildFacts", () => {
     const inWindow = snap.transfers.filter(
       (t) => Number(t.timestamp) >= snap.asOf - 7 * 86_400 && Number(t.timestamp) < snap.asOf,
     );
-    const expected = inWindow.reduce((sum, t) => sum + Number(BigInt(t.value) / BigInt(1e6)), 0);
-    expect(daily.points.reduce((s, p) => s + p.value, 0)).toBe(expected);
+    // Each day sums raw units and is cut to whole dollars once, so the 7 days
+    // together lose under a dollar each against the week's whole-dollar total.
+    const week = Number(inWindow.reduce((sum, t) => sum + BigInt(t.value), BigInt(0)) / BigInt(1e6));
+    const total = daily.points.reduce((s, p) => s + p.value, 0);
+    expect(total).toBeLessThanOrEqual(week);
+    expect(total).toBeGreaterThan(week - 7);
     expect(facts.series.every((s) => s.points.every((p) => p.at < snap.asOf))).toBe(true);
   });
 

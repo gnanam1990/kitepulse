@@ -72,7 +72,7 @@ export function systemPrompt(): string {
 /** Removes addresses and tag characters, and caps length. */
 function scrub(text: string, max: number): string {
   return text
-    .replace(/0x[0-9a-fA-F]{6,}/g, "[address]")
+    .replace(/0x[0-9a-f]{6,}/gi, "[address]")
     .replace(/[<>]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
