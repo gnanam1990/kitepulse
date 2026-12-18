@@ -102,7 +102,8 @@ The answer is a screen built from KitePulse's own components: stat cards, trend 
 **Who computes what.**
 
 - KitePulse code computes every number. The query tools in `lib/ask/facts.ts` turn transfers into facts, and components look figures up by id. The tools are `getNetworkStats`, `getSeries`, `getLeaders`, `getEntity` and `getBridges`.
-- The model only sees ids, labels and yes/no flags. It never sees addresses or amounts, and the question reaches it inside an `<untrusted>` block.
+- The model only sees ids, labels and yes/no flags, never the addresses or amounts in the snapshot facts.
+- In live mode the model also receives the visitor's question, inside an `<untrusted>` block. Addresses in it (`0x` or `0X` followed by hex) are replaced with `[address]` first. Anything else the visitor typed is sent as written, including amounts such as "123 USDC.e".
 - Every program is parsed with `createParser` and checked before anything renders:
   - It may use only known components and fact ids that exist.
   - It is limited to 12,000 characters, 40 nodes, depth 6 and 5 blocks.
@@ -126,7 +127,14 @@ Replay is the default and needs no key and no network: each question gets a scre
 - `MODEL_NAME`
 - `MODEL_BASE_URL` (optional, https only)
 
-Live calls are capped at 5 per minute per IP and 30 per minute overall. If the model is busy, unavailable or returns something invalid, the screen falls back to replay and says why. To refresh the snapshot from the public RPC (read-only), run `npm run snapshot:mainnet`.
+Questions are capped at 5 per minute per IP and 120 per minute overall, and live model calls at 30 per minute overall. If the model is busy, unavailable or returns something invalid, the screen falls back to replay and says why.
+
+- **Shared limits.** These caps hold across every server process only when a shared store is set: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or Vercel KV's `KV_REST_API_URL` and `KV_REST_API_TOKEN` (https only). Without one, each process keeps its own count, so N processes allow up to N times the caps. The shared counts use fixed minutes, so up to twice a cap can pass around a minute boundary. If the store cannot be read, the paid model call is refused (replay), and questions fall back to the process's own limit.
+- **Which address is counted.**
+  - On Vercel, which overwrites `x-real-ip` and `x-forwarded-for`, both headers are trusted.
+  - With `ASK_TRUST_PROXY_HEADERS=1`, only the last `x-forwarded-for` hop is read. That is the hop your own proxy appends.
+  - Anywhere else, all callers share one site-wide bucket of 30 questions per minute instead of the 5-per-IP limit.
+- **Shared links.** A link to `/ask?q=…` only fills in the question; the visitor presses Ask. The home ask bar asks straight away, because it marks the question in the tab's session storage before opening `/ask`. To refresh the snapshot from the public RPC (read-only), run `npm run snapshot:mainnet`.
 
 **Limits, honestly.**
 

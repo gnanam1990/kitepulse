@@ -4,6 +4,8 @@
  * budget is spent, Ask answers with the code-built screen instead.
  */
 
+import type { WindowCounter } from "./sharedCounter";
+
 export const MODEL_CALLS_PER_MINUTE = 30;
 const MINUTE_MS = 60_000;
 
@@ -22,5 +24,29 @@ export function createModelBudget(
     }
     calls = [...recent, t];
     return true;
+  };
+}
+
+/**
+ * The same budget kept in the shared store, so it caps model calls across
+ * every server process. Counts are per fixed window. If the store cannot be
+ * read, the paid call is refused and Ask answers in replay.
+ */
+export function createSharedModelBudget(
+  counter: WindowCounter,
+  {
+    limit = MODEL_CALLS_PER_MINUTE,
+    windowMs = MINUTE_MS,
+    now = Date.now,
+  }: { limit?: number; windowMs?: number; now?: () => number } = {},
+): () => Promise<boolean> {
+  return async () => {
+    const window = Math.floor(now() / windowMs);
+    try {
+      return (await counter(`kitepulse:ask:budget:${window}`, windowMs)) <= limit;
+    } catch (error) {
+      console.warn("Ask model budget store unavailable, replaying:", error instanceof Error ? error.name : "unknown");
+      return false;
+    }
   };
 }

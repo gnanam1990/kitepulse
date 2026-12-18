@@ -34,6 +34,19 @@ export function formatUSDCE(value: string | bigint): string {
   return num.toFixed(2);
 }
 
+/**
+ * USDC.e (raw 6dp) with cents kept: 100000 raw shows 0.10, where formatUSDCE
+ * cuts to whole dollars first and shows 0.00. Ask money displays use this.
+ */
+export function formatUSDCECents(value: string | bigint): string {
+  const raw = BigInt(value.toString());
+  const unit = BigInt(1e6);
+  const num = Number(raw / unit) + Number(raw % unit) / 1e6;
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(2)}K`;
+  return num.toFixed(2);
+}
+
 export function bipsToPercent(bips: number): string {
   return (bips / 100).toFixed(1) + "%";
 }

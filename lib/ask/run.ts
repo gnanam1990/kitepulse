@@ -25,7 +25,7 @@ export interface AskDeps {
   snapshot: Snapshot;
   live?: LiveModel;
   /** Returns false when the global model-call budget is spent. */
-  budget?: () => boolean;
+  budget?: () => boolean | Promise<boolean>;
   signal?: AbortSignal;
 }
 
@@ -44,7 +44,7 @@ export async function runAsk(question: string, deps: AskDeps): Promise<AskResult
     digest,
   });
   if (!deps.live) return replay("no_key");
-  if (deps.budget && !deps.budget()) return replay("busy");
+  if (deps.budget && !(await deps.budget())) return replay("busy");
   let program: string;
   try {
     program = extractProgram(await deps.live(systemPrompt(), modelInput(question, facts), deps.signal));

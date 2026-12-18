@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { clampQuestion, markAutoAsk } from "@/lib/ask/question";
 
 /** The home page's ask bar: it opens /ask with the question, where the answer is built. */
 export function AskBar() {
@@ -13,8 +14,10 @@ export function AskBar() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const q = question.trim().slice(0, 500);
-    if (q) router.push(`/ask?q=${encodeURIComponent(q)}`);
+    const q = clampQuestion(question);
+    if (!q) return;
+    markAutoAsk(q);
+    router.push(`/ask?q=${encodeURIComponent(q)}`);
   }
 
   return (

@@ -1,4 +1,5 @@
 import { AskPanel } from "@/components/ask/ask-panel";
+import { clampQuestion } from "@/lib/ask/question";
 
 export const metadata = {
   title: "Ask — KitePulse",
@@ -11,7 +12,7 @@ interface PageProps {
 
 export default async function AskPage({ searchParams }: PageProps) {
   const { q } = await searchParams;
-  const question = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 500) || undefined;
+  const question = clampQuestion((Array.isArray(q) ? q[0] : q) ?? "") || undefined;
 
   return (
     <div className="container max-w-screen-2xl py-6 space-y-6">
