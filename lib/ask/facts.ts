@@ -1,6 +1,6 @@
 import {
   aggregateTransfers,
-  calcDelta,
+  deltaVsPrevious,
   dailyBuckets,
   hourlyBuckets,
   rankAgents,
@@ -143,7 +143,7 @@ export function getNetworkStats(snap: Snapshot): StatFact[] {
       display: metric === "volume" ? usd(current.volume) : new Intl.NumberFormat("en-US").format(value),
       // Volume compares raw units: whole dollars would turn cents into zero.
       deltaPercent:
-        metric === "volume" ? calcDelta(Number(current.volume), Number(previous.volume)) : calcDelta(value, prev),
+        metric === "volume" ? deltaVsPrevious(current.volume, previous.volume) : deltaVsPrevious(value, prev),
     };
   });
 }

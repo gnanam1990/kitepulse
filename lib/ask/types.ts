@@ -19,7 +19,8 @@ export interface StatFact {
   previous: number;
   /** Shown text, e.g. "$1.20K" for volume. */
   display: string;
-  deltaPercent: number;
+  /** Null when the previous window was quiet: there is no percentage to show. */
+  deltaPercent: number | null;
 }
 
 export interface SeriesFact {

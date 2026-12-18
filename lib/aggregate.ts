@@ -26,10 +26,18 @@ export function aggregateTransfers(items: readonly Movement[]): Aggregates {
   return { txCount: items.length, volume, agents: agents.size, services: services.size };
 }
 
-/** Percent change shown on the stat cards; a zero baseline reads as +100% or 0%. */
-export function calcDelta(current: number, previous: number): number {
-  if (previous === 0) return current > 0 ? 100 : 0;
-  return ((current - previous) / previous) * 100;
+/**
+ * Percent change shown on the stat cards (dashboard and Ask). Pass USDC.e
+ * volume as raw 6dp bigints: rounding to whole dollars first turns a few cents
+ * into a zero baseline. Returns null, shown as "no baseline", when the previous
+ * window was quiet or could not be read; two quiet windows are 0%.
+ */
+export function deltaVsPrevious(current: number | bigint, previous: number | bigint | null): number | null {
+  if (previous === null) return null;
+  const now = Number(current);
+  const before = Number(previous);
+  if (before === 0) return now === 0 ? 0 : null;
+  return ((now - before) / before) * 100;
 }
 
 function metricValue(events: readonly Movement[], metric: Metric): number {

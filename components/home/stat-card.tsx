@@ -8,7 +8,8 @@ import { ArrowUp, ArrowDown, Minus } from "lucide-react";
 interface StatCardProps {
   label: string;
   value: number;
-  deltaPercent: number;
+  /** Null when there is no previous window to compare with. */
+  deltaPercent: number | null;
   format?: "number" | "usdce";
   formattedValue?: string;
 }
@@ -23,9 +24,11 @@ export function StatCard({
   const displayValue =
     formattedValue ?? (format === "usdce" ? `$${formatNumber(value)}` : formatNumber(value));
 
-  const isPositive = deltaPercent > 0;
-  const isNegative = deltaPercent < 0;
+  const noBaseline = deltaPercent === null;
+  const isPositive = deltaPercent !== null && deltaPercent > 0;
+  const isNegative = deltaPercent !== null && deltaPercent < 0;
   const isZero = deltaPercent === 0;
+  const shownPercent = Math.abs(deltaPercent ?? 0).toFixed(1);
 
   return (
     <Card>
@@ -40,13 +43,13 @@ export function StatCard({
           {isPositive && (
             <Badge variant="outline" className="text-green-500 border-green-500/20 bg-green-500/10">
               <ArrowUp className="h-3 w-3" />
-              {deltaPercent.toFixed(1)}%
+              {shownPercent}%
             </Badge>
           )}
           {isNegative && (
             <Badge variant="outline" className="text-red-500 border-red-500/20 bg-red-500/10">
               <ArrowDown className="h-3 w-3" />
-              {Math.abs(deltaPercent).toFixed(1)}%
+              {shownPercent}%
             </Badge>
           )}
           {isZero && (
@@ -55,7 +58,11 @@ export function StatCard({
               0%
             </Badge>
           )}
-          <span className="text-xs text-muted-foreground ml-1">vs prev 24h</span>
+          {noBaseline ? (
+            <span className="text-xs text-muted-foreground">no prev 24h baseline</span>
+          ) : (
+            <span className="text-xs text-muted-foreground ml-1">vs prev 24h</span>
+          )}
         </div>
       </CardContent>
     </Card>
