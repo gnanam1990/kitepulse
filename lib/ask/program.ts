@@ -313,10 +313,11 @@ const parser = createParser(askSpec.toJSONSchema(), "Screen");
 
 /**
  * Token kinds that name something, from lang-core 1.3.0's `const enum T`
- * (Ident, Type, StateVar). The package is pinned; tests/ask/hardening.test.ts
- * fails if these drift.
+ * (Ident, Type, StateVar, BuiltinCall: `@name` without parentheses resolves
+ * like `name`). The package is pinned; tests/ask/hardening.test.ts fails if
+ * these drift.
  */
-const NAME_TOKENS: ReadonlySet<number> = new Set([16, 17, 18]);
+const NAME_TOKENS: ReadonlySet<number> = new Set([16, 17, 18, 35]);
 
 /**
  * The parser resolves references by copying, so `a = [b, b]`, `b = [c, c]` …

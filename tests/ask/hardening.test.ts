@@ -157,6 +157,12 @@ describe("untrusted program bounds", () => {
     expect(validateProgram(program, facts).errors).toContain("program expands too many references");
   });
 
+  it("counts `@name` references too, which the parser resolves like plain names", () => {
+    const levels = Array.from({ length: 9 }, (_, i) => `a${i} = [@a${i + 1}, @a${i + 1}, @a${i + 1}, @a${i + 1}]`);
+    const program = [`root = Screen("Busy", [a0])`, ...levels, `a9 = Note("Quiet window.", "info")`].join("\n");
+    expect(validateProgram(program, facts).errors).toContain("program expands too many references");
+  });
+
   it("does not count a statement name inside a string or comment as a reference", () => {
     const words = Array.from({ length: 250 }, () => "b1").join(" ");
     const program = fallbackProgram(facts).replace(/^root = Screen\("[^"]*"/, `root = Screen("${words.slice(0, 70)}"`);
