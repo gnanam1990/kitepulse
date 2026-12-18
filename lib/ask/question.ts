@@ -12,7 +12,8 @@ export function clampQuestion(text: string): string {
   if (q.length <= MAX_QUESTION_CHARS) return q;
   const last = q.charCodeAt(MAX_QUESTION_CHARS - 1);
   const splitsPair = last >= 0xd800 && last <= 0xdbff;
-  return q.slice(0, splitsPair ? MAX_QUESTION_CHARS - 1 : MAX_QUESTION_CHARS);
+  // trimEnd so clamping twice gives the same text (the auto-ask mark compares them).
+  return q.slice(0, splitsPair ? MAX_QUESTION_CHARS - 1 : MAX_QUESTION_CHARS).trimEnd();
 }
 
 /*

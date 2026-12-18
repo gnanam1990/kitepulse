@@ -130,7 +130,10 @@ Replay is the default and needs no key and no network: each question gets a scre
 Questions are capped at 5 per minute per IP and 120 per minute overall, and live model calls at 30 per minute overall. If the model is busy, unavailable or returns something invalid, the screen falls back to replay and says why.
 
 - **Shared limits.** These caps hold across every server process only when a shared store is set: `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or Vercel KV's `KV_REST_API_URL` and `KV_REST_API_TOKEN` (https only). Without one, each process keeps its own count, so N processes allow up to N times the caps. The shared counts use fixed minutes, so up to twice a cap can pass around a minute boundary. If the store cannot be read, the paid model call is refused (replay), and questions fall back to the process's own limit.
-- **Which address is counted.** `x-real-ip` and `x-forwarded-for` are trusted only on Vercel, which overwrites them, or when `ASK_TRUST_PROXY_HEADERS=1` says a proxy you run does the same. Anywhere else all callers share one per-address bucket, so the per-IP cap becomes a cap for the whole site.
+- **Which address is counted.**
+  - On Vercel, which overwrites `x-real-ip` and `x-forwarded-for`, both headers are trusted.
+  - With `ASK_TRUST_PROXY_HEADERS=1`, only the last `x-forwarded-for` hop is read. That is the hop your own proxy appends.
+  - Anywhere else, all callers share one site-wide bucket of 30 questions per minute instead of the 5-per-IP limit.
 - **Shared links.** A link to `/ask?q=…` only fills in the question; the visitor presses Ask. The home ask bar asks straight away, because it marks the question in the tab's session storage before opening `/ask`. To refresh the snapshot from the public RPC (read-only), run `npm run snapshot:mainnet`.
 
 **Limits, honestly.**

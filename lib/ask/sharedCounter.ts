@@ -24,12 +24,14 @@ function storeSettings(env: Env): { url: string; token: string } | null {
     const url = rawUrl?.trim().replace(/\/+$/, "");
     const token = rawToken?.trim();
     if (!url || !token) continue;
+    let https = false;
     try {
-      if (new URL(url).protocol !== "https:") return null;
+      https = new URL(url).protocol === "https:";
     } catch {
-      return null;
+      // Not a URL: treated like a non-https one.
     }
-    return { url, token };
+    if (https) return { url, token };
+    console.warn("Ask shared store URL ignored: it must be an https URL.");
   }
   return null;
 }

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createModelBudget, createSharedModelBudget } from "@/lib/ask/budget";
-import { clientIp } from "@/lib/ask/clientIp";
+import { clientIp, UNTRUSTED_CLIENT } from "@/lib/ask/clientIp";
 import { liveModelFromEnv } from "@/lib/ask/live";
-import { checkRateLimit } from "@/lib/ask/ratelimit";
+import { checkRateLimit, SITE_WIDE_LIMIT } from "@/lib/ask/ratelimit";
 import { sharedCounterFromEnv } from "@/lib/ask/sharedCounter";
 import { runAsk } from "@/lib/ask/run";
 import { loadSnapshot } from "@/lib/ask/snapshot";
@@ -74,7 +74,10 @@ export async function POST(req: NextRequest) {
   }
 
   const shared = sharedCounterFromEnv();
-  const rl = await checkRateLimit(`ask:${clientIp(req.headers)}`, shared);
+  const ip = clientIp(req.headers);
+  // Without a trusted address every caller shares one key, so it gets a site-wide allowance.
+  const perKey = ip === UNTRUSTED_CLIENT ? SITE_WIDE_LIMIT : undefined;
+  const rl = await checkRateLimit(`ask:${ip}`, shared, Date.now(), perKey);
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many questions. Wait a minute and ask again.", retryAfter: rl.retryAfter },

@@ -99,6 +99,17 @@ describe("sharedCounterFromEnv (Upstash REST)", () => {
     ]);
   });
 
+  it("skips a non-https Upstash pair and uses a valid Vercel KV pair", () => {
+    expect(
+      sharedCounterFromEnv({
+        UPSTASH_REDIS_REST_URL: "http://kv.example",
+        UPSTASH_REDIS_REST_TOKEN: "t",
+        KV_REST_API_URL: "https://kv.example",
+        KV_REST_API_TOKEN: "t",
+      }),
+    ).not.toBeNull();
+  });
+
   it("also reads Vercel KV's variable names", () => {
     expect(sharedCounterFromEnv({ KV_REST_API_URL: "https://kv.example", KV_REST_API_TOKEN: "t" })).not.toBeNull();
   });

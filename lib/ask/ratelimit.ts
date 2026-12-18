@@ -8,6 +8,8 @@
 import type { WindowCounter } from "./sharedCounter";
 
 const PER_KEY_LIMIT = 5;
+/** Used instead of PER_KEY_LIMIT when the caller's address cannot be trusted, so all callers share one key. */
+export const SITE_WIDE_LIMIT = 30;
 const GLOBAL_LIMIT = 120;
 const WINDOW_MS = 60_000;
 const MAX_KEYS = 5_000;
@@ -19,10 +21,14 @@ let globalHits: readonly number[] = [];
 const recent = (hits: readonly number[], now: number) => hits.filter((t) => t > now - WINDOW_MS);
 const retryAfter = (oldest: number, now: number) => Math.max(1, Math.ceil((oldest + WINDOW_MS - now) / 1000));
 
-export function rateLimit(rawKey: string, now: number = Date.now()): { allowed: boolean; retryAfter?: number } {
+export function rateLimit(
+  rawKey: string,
+  now: number = Date.now(),
+  perKeyLimit: number = PER_KEY_LIMIT,
+): { allowed: boolean; retryAfter?: number } {
   const key = rawKey.slice(0, MAX_KEY_CHARS);
   const hits = recent(hitsByKey.get(key) ?? [], now);
-  if (hits.length >= PER_KEY_LIMIT) return { allowed: false, retryAfter: retryAfter(hits[0], now) };
+  if (hits.length >= perKeyLimit) return { allowed: false, retryAfter: retryAfter(hits[0], now) };
 
   globalHits = recent(globalHits, now);
   if (globalHits.length >= GLOBAL_LIMIT) return { allowed: false, retryAfter: retryAfter(globalHits[0], now) };
@@ -48,13 +54,14 @@ export async function checkRateLimit(
   rawKey: string,
   counter: WindowCounter | null,
   now: number = Date.now(),
+  perKeyLimit: number = PER_KEY_LIMIT,
 ): Promise<{ allowed: boolean; retryAfter?: number }> {
-  if (!counter) return rateLimit(rawKey, now);
+  if (!counter) return rateLimit(rawKey, now, perKeyLimit);
   const key = rawKey.slice(0, MAX_KEY_CHARS);
   const window = Math.floor(now / WINDOW_MS);
   const wait = Math.max(1, Math.ceil(((window + 1) * WINDOW_MS - now) / 1000));
   try {
-    if ((await counter(`kitepulse:rl:key:${key}:${window}`, WINDOW_MS)) > PER_KEY_LIMIT) {
+    if ((await counter(`kitepulse:rl:key:${key}:${window}`, WINDOW_MS)) > perKeyLimit) {
       return { allowed: false, retryAfter: wait };
     }
     if ((await counter(`kitepulse:rl:all:${window}`, WINDOW_MS)) > GLOBAL_LIMIT) {
@@ -63,7 +70,7 @@ export async function checkRateLimit(
     return { allowed: true };
   } catch (error) {
     console.warn("Ask rate limit store unavailable, using this process's limit:", error instanceof Error ? error.name : "unknown");
-    return rateLimit(rawKey, now);
+    return rateLimit(rawKey, now, perKeyLimit);
   }
 }
 

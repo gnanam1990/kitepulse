@@ -103,6 +103,11 @@ describe("question truncation", () => {
     expect(clampQuestion("x".repeat(600))).toHaveLength(MAX_QUESTION_CHARS);
   });
 
+  it("gives the same text when clamped twice, even if the cut lands after a space", () => {
+    const once = clampQuestion(`${"x".repeat(MAX_QUESTION_CHARS - 1)} and more`);
+    expect(clampQuestion(once)).toBe(once);
+  });
+
   it("the Ask page hands the panel a well-formed question", async () => {
     const page = await AskPage({ searchParams: Promise.resolve({ q: `${"a".repeat(499)}😀` }) });
     const panel = (page.props.children as { props: { initialQuestion?: string } }[])[1];
@@ -137,7 +142,33 @@ describe("caller headers and the per-address quota", () => {
 
   it("does not let a direct caller pick a new address per request", async () => {
     const statuses: number[] = [];
-    for (let i = 0; i < 8; i++) statuses.push((await post(`198.51.100.${i}`)).status);
+    for (let i = 0; i < 40; i++) statuses.push((await post(`198.51.100.${i}`)).status);
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
+  });
+
+  it("gives a direct deployment one site-wide bucket, not one visitor's 5 a minute", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 10; i++) statuses.push((await post("198.51.100.1")).status);
+    expect(statuses.every((s) => s === 200)).toBe(true);
+  });
+
+  it("behind a trusted proxy, ignores a caller's x-real-ip and counts the proxy's last hop", async () => {
+    vi.stubEnv("ASK_TRUST_PROXY_HEADERS", "1");
+    const statuses: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      const res = await POST(
+        new NextRequest("http://localhost/api/ask", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": `10.0.0.${i}`,
+            "x-forwarded-for": `10.0.0.${i}, 203.0.113.50`,
+          },
+          body: JSON.stringify({ question: "latest transfers" }),
+        }),
+      );
+      statuses.push(res.status);
+    }
     expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
   });
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const push = vi.fn();
@@ -41,6 +42,21 @@ describe("AskPanel auto-ask", () => {
     cleanup();
 
     render(<AskPanel initialQuestion="Top 10 agents by spend this week" />);
+    await settle();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks exactly once under StrictMode's mount, unmount and mount", async () => {
+    render(<AskBar />);
+    fireEvent.change(screen.getByLabelText("Ask a question about Kite Mainnet"), { target: { value: "latest transfers" } });
+    fireEvent.submit(screen.getByRole("form", { name: "Ask Kite Mainnet" }));
+    cleanup();
+
+    render(
+      <StrictMode>
+        <AskPanel initialQuestion="latest transfers" />
+      </StrictMode>,
+    );
     await settle();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
